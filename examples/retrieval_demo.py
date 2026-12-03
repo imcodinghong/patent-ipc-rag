@@ -1,0 +1,76 @@
+"""Run the research prototype's scoring logic on synthetic cases.
+
+The demo accepts precomputed vectors. It does not need model weights or a database.
+"""
+
+from dataclasses import dataclass
+from math import dist, sqrt
+
+
+@dataclass(frozen=True)
+class Case:
+    case_id: str
+    year: int
+    ipc: str
+    embedding: tuple[float, ...]
+    filing_counts: tuple[int, ...]
+    keywords: frozenset[str]
+    label: int | None = None
+
+
+def cosine(left, right):
+    if len(left) != len(right):
+        raise ValueError("Embedding dimensions must match")
+    denominator = sqrt(sum(x * x for x in left) * sum(y * y for y in right))
+    return sum(x * y for x, y in zip(left, right)) / denominator if denominator else 0.0
+
+
+def filing_pattern(counts, window=5):
+    recent = counts[-window:]
+    total = sum(recent)
+    normalized = tuple(count / total if total else 0.0 for count in recent)
+    return (0.0,) * (window - len(recent)) + normalized
+
+
+def retrieval_score(query, case):
+    semantic = cosine(query.embedding, case.embedding)
+    filings = 1.0 - min(1.0, dist(filing_pattern(query.filing_counts),
+                                 filing_pattern(case.filing_counts)))
+    union = query.keywords | case.keywords
+    overlap = len(query.keywords & case.keywords) / len(union) if union else 0.0
+    ipc_bonus = 0.08 * (query.ipc[:4] == case.ipc[:4])
+    ipc_bonus += 0.04 * (query.ipc[:1] == case.ipc[:1])
+    return 0.72 * semantic + 0.16 * filings + 0.08 * overlap + ipc_bonus
+
+
+def retrieve(query, case_bank, k_per_class=1):
+    if k_per_class < 1:
+        raise ValueError("k_per_class must be at least 1")
+    scored = [(case, retrieval_score(query, case)) for case in case_bank
+              if case.year < query.year and case.case_id != query.case_id
+              and case.label in (0, 1)]
+    ranked = sorted(scored, key=lambda item: (-item[1], item[0].case_id))
+    selected = []
+    for label in (0, 1):
+        group = [item for item in ranked if item[0].label == label]
+        selected.extend(group[:k_per_class])
+    return sorted(selected, key=lambda item: (-item[1], item[0].case_id))
+
+
+def main():
+    query = Case("candidate", 2022, "A01B", (1.0, 0.1), (3, 5, 9),
+                 frozenset({"sensor", "control"}))
+    case_bank = [
+        Case("past-growth", 2019, "A01B", (1.0, 0.2), (2, 4, 8),
+             frozenset({"sensor", "control"}), 1),
+        Case("past-flat", 2020, "A01C", (0.8, 0.2), (5, 5, 5),
+             frozenset({"sensor", "farm"}), 0),
+        Case("future-excluded", 2023, "A01B", query.embedding,
+             query.filing_counts, query.keywords, 1),
+    ]
+    for case, score in retrieve(query, case_bank):
+        print(f"{case.case_id}: label={case.label}, score={score:.4f}")
+
+
+if __name__ == "__main__":
+    main()

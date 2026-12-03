@@ -28,3 +28,19 @@ IPC 메인그룹의 다음 해 출원 증가 여부를 예측하고, 판단에 �
 
 - [학회 발표자료](https://drive.google.com/file/d/1ePSYHJDUFGYIUOeV-OQo6YuNnAsg6mBy/view?usp=drivesdk)
 - [연세대 I.S.LAB. 학술대회 논문 목록](https://islab.yonsei.ac.kr/research/conference-proceedings)
+
+
+## 가상 데이터 검색 데모
+
+[검색 예제 코드](examples/retrieval_demo.py)는 드라이브의 연구 프로토타입 `predict_llm.py`에 있는 가중 유사도 계산과 부상·비부상별 Top-K 선택을 작은 Python 예제로 옮긴 것입니다. 가상 사례와 예시 벡터를 사용하며 기준연도보다 앞선 사례만 검색합니다. Python 3.10 이상에서 별도 패키지 없이 실행할 수 있습니다.
+
+```bash
+python examples/retrieval_demo.py
+```
+
+```text
+past-growth: label=1, score=1.0679
+past-flat: label=0, score=0.8984
+```
+
+이 예제는 검색 순위를 보여줍니다. 위 학회 실험은 실제 특허 데이터에서 EXAONE을 사용해 예측까지 수행했습니다.

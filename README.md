@@ -30,17 +30,23 @@ IPC 메인그룹의 다음 해 출원 증가 여부를 예측하고, 판단에 �
 - [연세대 I.S.LAB. 학술대회 논문 목록](https://islab.yonsei.ac.kr/research/conference-proceedings)
 
 
-## 가상 데이터 검색 데모
+## 가상 데이터 RAG 데모
 
-[검색 예제 코드](examples/retrieval_demo.py)는 드라이브의 연구 프로토타입 `predict_llm.py`에 있는 가중 유사도 계산과 부상·비부상별 Top-K 선택을 작은 Python 예제로 옮긴 것입니다. 가상 사례와 예시 벡터를 사용하며 기준연도보다 앞선 사례만 검색합니다. Python 3.10 이상에서 별도 패키지 없이 실행할 수 있습니다.
+[예제 코드](examples/retrieval_demo.py)는 드라이브의 연구 프로토타입 `predict_llm.py`에서 검색, 프롬프트 조립, 출처 검증의 핵심 흐름을 옮긴 예제입니다. 가상 사례와 예시 벡터를 사용하며 Python 3.10 이상에서 별도 패키지 없이 실행할 수 있습니다.
+
+1. 기준연도 이전의 사례에서 부상·비부상별 Top-K를 검색합니다.
+2. 후보 사례와 검색한 근거를 묶어 프롬프트를 만듭니다.
+3. 가상 JSON 응답의 형식과 예측 라벨을 확인하고, 응답이 인용한 사례 ID를 검색 결과와 대조합니다. 검색된 ID와 검색 밖 ID가 섞여 있으면 응답을 거부합니다.
 
 ```bash
 python examples/retrieval_demo.py
 ```
 
+출력 중 응답 검증 부분은 다음과 같습니다.
+
 ```text
-past-growth: label=1, score=1.0679
-past-flat: label=0, score=0.8984
+Accepted simulated response: past-growth
+Rejected simulated response: Evidence ID was not retrieved: future-excluded
 ```
 
-이 예제는 검색 순위를 보여줍니다. 위 학회 실험은 실제 특허 데이터에서 EXAONE을 사용해 예측까지 수행했습니다.
+데모는 가상 응답으로 흐름을 재현합니다. 위 학회 실험에서는 실제 특허 데이터를 바탕으로 EXAONE을 호출해 예측했습니다.

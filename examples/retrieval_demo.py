@@ -33,21 +33,35 @@ def filing_pattern(counts, window=5):
     return (0.0,) * (window - len(recent)) + normalized
 
 
-def retrieval_score(query, case):
+@dataclass(frozen=True)
+class Weights:
+    semantic: float = 0.72
+    filings: float = 0.16
+    keywords: float = 0.08
+    ipc_subclass: float = 0.08
+    ipc_section: float = 0.04
+
+
+DEFAULT = Weights()
+
+
+def retrieval_score(query, case, weights=DEFAULT):
+    """Ranking signal, not a probability. The IPC bonus can push it above 1."""
     semantic = cosine(query.embedding, case.embedding)
     filings = 1.0 - min(1.0, dist(filing_pattern(query.filing_counts),
                                  filing_pattern(case.filing_counts)))
     union = query.keywords | case.keywords
     overlap = len(query.keywords & case.keywords) / len(union) if union else 0.0
-    ipc_bonus = 0.08 * (query.ipc[:4] == case.ipc[:4])
-    ipc_bonus += 0.04 * (query.ipc[:1] == case.ipc[:1])
-    return 0.72 * semantic + 0.16 * filings + 0.08 * overlap + ipc_bonus
+    ipc_bonus = weights.ipc_subclass * (query.ipc[:4] == case.ipc[:4])
+    ipc_bonus += weights.ipc_section * (query.ipc[:1] == case.ipc[:1])
+    return (weights.semantic * semantic + weights.filings * filings
+            + weights.keywords * overlap + ipc_bonus)
 
 
-def retrieve(query, case_bank, k_per_class=1):
+def retrieve(query, case_bank, k_per_class=1, *, weights=DEFAULT):
     if k_per_class < 1:
         raise ValueError("k_per_class must be at least 1")
-    scored = [(case, retrieval_score(query, case)) for case in case_bank
+    scored = [(case, retrieval_score(query, case, weights)) for case in case_bank
               if case.year < query.year and case.case_id != query.case_id
               and case.label in (0, 1)]
     ranked = sorted(scored, key=lambda item: (-item[1], item[0].case_id))
